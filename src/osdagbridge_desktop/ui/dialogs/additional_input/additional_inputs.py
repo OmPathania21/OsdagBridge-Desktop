@@ -1843,6 +1843,29 @@ class AdditionalInputs(QDialog):
             self._copy_girder_properties(gi, target_g)
         print(f"@@: Applied Girder {gi} settings to interior girders: {targets}")
 
+    def _apply_pair_to_all(self, combo_key: str, tag: str) -> None:  # utility: copies selected pair's .G{p}G{p+1}.{tag}{p}M* keys to all other pairs (tag "B" cross bracing, "E" end diaphragm)
+        import copy, re
+        combo = self.findChild(QComboBox, combo_key)
+        m = re.match(r"G(\d+) to G(\d+)", combo.currentText().strip()) if combo else None
+        if not m:
+            return
+        sp = int(m.group(1))
+        count = int(float(str(self.working_input_dict.get(KEY_TS_NO_OF_GIRDERS, 1))))
+        src = f".G{sp}G{sp + 1}.{tag}{sp}M"
+        src_keys = [k for k in self.working_input_dict.keys() if src in k]
+        targets = set(range(1, count)) - {sp}
+        for tp in targets:
+            dst = f".G{tp}G{tp + 1}.{tag}{tp}M"
+            for k in src_keys:
+                self.working_input_dict[k.replace(src, dst)] = copy.deepcopy(self.working_input_dict[k])
+        print(f"@@: Applied pair G{sp}G{sp + 1} ({tag}) settings to pairs: {sorted(targets)}")
+
+    def _on_cb_apply_all_clicked(self) -> None:  # on_click: applies current girder pair's cross bracing to all other pairs
+        self._apply_pair_to_all(KEY_MP_CB_SELECT_GIRDERS, "B")
+
+    def _on_ed_apply_all_clicked(self) -> None:  # on_click: applies current girder pair's end diaphragm to all other pairs
+        self._apply_pair_to_all(KEY_MP_ED_SELECT_GIRDERS, "E")
+
     def _on_top_flange_changed(self) -> None:
         gi, mi = self._get_current_girder_member_indices()
         suffix = f".G{gi}.M{mi}"
